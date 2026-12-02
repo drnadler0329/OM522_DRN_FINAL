@@ -1,0 +1,5 @@
+.pixi/
+__pycache__/
+__marimo__/
+final_schedule_runs/
+schedule_check_runs/
