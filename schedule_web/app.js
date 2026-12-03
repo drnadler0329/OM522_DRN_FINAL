@@ -120,7 +120,32 @@ function downloads(result, report) {
   result.append(links);
 }
 
-function renderRun(result, report) {
+async function renderSchedule(result, report, method, title, description) {
+  const section = node("section");
+  section.className = "schedule-preview";
+  section.append(node("h3", title));
+  if (description) section.append(node("p", description));
+  result.append(section);
+  try {
+    const url = report.downloads?.[`${method}.json`];
+    if (!url) throw new Error("Saved decision is unavailable.");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Saved decision is unavailable.");
+    const {schedule} = await response.json();
+    const preview = table(["Activity", "Start (working day)", "Finish (working day)", "Duration (working days)"],
+      schedule.map(({activity_id, start, completion}) => [
+        activity_id, format(start), format(completion), format(completion - start),
+      ]));
+    preview.tabIndex = 0;
+    preview.setAttribute("role", "region");
+    preview.setAttribute("aria-label", title);
+    section.append(preview);
+  } catch {
+    section.append(node("p", "The schedule preview could not load. Try opening the decision JSON under Saved files."));
+  }
+}
+
+async function renderRun(result, report) {
   if (report.status !== "complete") {
     result.append(node("p", report.message));
     return;
@@ -133,6 +158,7 @@ function renderRun(result, report) {
       ["Late milestones", "late_milestones"], ["CPM lower bound (days)", "cpm_duration"],
       ["Gap above CPM (days)", "cpm_gap"], ["Planning runtime (seconds)", "schedule_seconds"]];
     result.append(table(["Measure", names[method]], measures.map(([label, key]) => [label, format(n[method][key])])));
+    await renderSchedule(result, report, method, "Planned schedule");
     return;
   }
   const policies = [...methods, "baseline_replanning", "replanning"].filter(policy => r[policy]);
@@ -156,6 +182,12 @@ function renderRun(result, report) {
     `Nominal recommendation · ${names[report.recommendation]}. Annealing finished sooner in ${paired} of paired scenarios.`),
     table(["Measure", ...policies.map(m => names[m])],
       metrics.map(([label, value, formatter]) => [label, ...policies.map(m => format(value(m), formatter))])));
+  const selected = policy?.policy ?? report.recommendation;
+  const replanned = selected === "baseline_replanning" || selected === "replanning";
+  const method = selected === "baseline_replanning" ? "baseline" : selected === "replanning" ? "annealing" : selected;
+  await renderSchedule(result, report, method,
+    policy ? "Recommended schedule" : "Nominal schedule",
+    replanned ? "This is the starting plan. The recommended policy revises unstarted work if an overrun triggers replanning." : "");
   if (report.downloads?.["scenario_comparison.png"]) {
     const chart = node("img");
     chart.src = report.downloads["scenario_comparison.png"] + "?inline=1";
@@ -211,7 +243,7 @@ function wireForm(form, kind, payload, render) {
         infeasible: "Infeasible instance", error: "Run failed"};
       status.dataset.kind = ["complete", "valid"].includes(report.status) ? "pass" : "fail";
       status.textContent = labels[report.status] || report.status;
-      render(result, report);
+      await render(result, report);
       downloads(result, report);
       if (kind === "run") loadCatalog().catch(() => {});
     } catch (error) {

@@ -32,6 +32,8 @@ button:disabled { opacity: .7; cursor: wait; }
 .path { overflow-wrap: anywhere; color: #48647c; font-size: .875rem; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 .table-scroll { overflow-x: auto; }
+.schedule-preview .table-scroll { max-height: 22rem; overflow: auto; }
+.schedule-preview thead { position: sticky; top: 0; }
 th, td { text-align: left; padding: 8px; vertical-align: top; }
 thead { background: #dfeaf4; }
 tbody tr:nth-child(even) { background: #f1f6fa; }
